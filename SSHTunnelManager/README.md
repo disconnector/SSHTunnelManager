@@ -6,9 +6,9 @@ A native macOS menu bar application that manages SSH local port-forwarding tunne
 
 - macOS Ventura 13.0 or later
 - [Homebrew](https://brew.sh)
-- `autossh`:
+- `autossh` and `gh` (GitHub CLI):
   ```bash
-  brew install autossh
+  brew install autossh gh
   ```
 - SSH key-based authentication configured for your bastion host (no password prompts)
 
@@ -80,7 +80,7 @@ AUTOSSH_POLL=30 autossh -M 0 -N \
   -p bastionPort user@bastionHost
 ```
 
-The app polls every 15 seconds by attempting TCP connections to `localhost:<localPort>` to verify tunnel health.
+The app polls every 5 seconds by attempting TCP connections to `localhost:<localPort>` to verify tunnel health.
 
 All `autossh` processes are terminated when the app quits.
 
