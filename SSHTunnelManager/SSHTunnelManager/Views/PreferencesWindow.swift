@@ -2,24 +2,65 @@ import SwiftUI
 
 struct PreferencesWindow: View {
     @ObservedObject var tunnelManager: TunnelManager
+    @ObservedObject var loginItemManager: LoginItemManager
 
     @State private var selectedTab = 0
 
     var body: some View {
         TabView(selection: $selectedTab) {
+            GeneralSettingsView(loginItemManager: loginItemManager)
+                .tabItem {
+                    Label("General", systemImage: "gearshape")
+                }
+                .tag(0)
+
             TunnelListView(tunnelManager: tunnelManager)
                 .tabItem {
                     Label("Tunnels", systemImage: "point.3.connected.trianglepath.dotted")
                 }
-                .tag(0)
+                .tag(1)
 
             BastionConfigView(tunnelManager: tunnelManager)
                 .tabItem {
                     Label("Bastion", systemImage: "server.rack")
                 }
-                .tag(1)
+                .tag(2)
         }
         .frame(minWidth: 500, minHeight: 400)
+    }
+}
+
+// MARK: - General Settings View
+
+struct GeneralSettingsView: View {
+    @ObservedObject var loginItemManager: LoginItemManager
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Launch at Login", isOn: Binding(
+                    get: { loginItemManager.isEnabled },
+                    set: { loginItemManager.setEnabled($0) }
+                ))
+                Text(loginItemManager.statusDescription)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                if let error = loginItemManager.lastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                }
+            } header: {
+                Text("Startup")
+                    .font(.headline)
+            } footer: {
+                Text("The app must be installed to /Applications or ~/Applications for Launch at Login to work.")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding()
+        .onAppear { loginItemManager.refresh() }
     }
 }
 

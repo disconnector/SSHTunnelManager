@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AA000001 /* SSHTunnelManagerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000001; };
+		AA000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000001; };
 		AA000002 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000002; };
 		AA000003 /* TunnelDefinition.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000003; };
 		AA000004 /* BastionConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000004; };
@@ -17,10 +17,13 @@
 		AA000008 /* TunnelListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000008; };
 		AA000009 /* TunnelRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB000009; };
 		AA00000A /* PortChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000A; };
+		AA00000C /* LoginItemManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000C; };
+		AA00000D /* TunnelLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000D; };
+		AA00000E /* LogViewerWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB00000E; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		AB000001 /* SSHTunnelManagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHTunnelManagerApp.swift; sourceTree = "<group>"; };
+		AB000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		AB000002 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AB000003 /* TunnelDefinition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelDefinition.swift; sourceTree = "<group>"; };
 		AB000004 /* BastionConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BastionConfig.swift; sourceTree = "<group>"; };
@@ -31,6 +34,9 @@
 		AB000009 /* TunnelRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelRowView.swift; sourceTree = "<group>"; };
 		AB00000A /* PortChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortChecker.swift; sourceTree = "<group>"; };
 		AB00000B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AB00000C /* LoginItemManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItemManager.swift; sourceTree = "<group>"; };
+		AB00000D /* TunnelLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelLogger.swift; sourceTree = "<group>"; };
+		AB00000E /* LogViewerWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogViewerWindow.swift; sourceTree = "<group>"; };
 		AC000001 /* SSHTunnelManager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SSHTunnelManager.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -56,7 +62,7 @@
 		AE000002 /* SSHTunnelManager */ = {
 			isa = PBXGroup;
 			children = (
-				AB000001 /* SSHTunnelManagerApp.swift */,
+				AB000001 /* main.swift */,
 				AB000002 /* AppDelegate.swift */,
 				AB00000B /* Info.plist */,
 				AE000003 /* Models */,
@@ -81,6 +87,8 @@
 			children = (
 				AB000005 /* TunnelManager.swift */,
 				AB000006 /* PersistenceManager.swift */,
+				AB00000C /* LoginItemManager.swift */,
+				AB00000D /* TunnelLogger.swift */,
 			);
 			path = Managers;
 			sourceTree = "<group>";
@@ -91,6 +99,7 @@
 				AB000007 /* PreferencesWindow.swift */,
 				AB000008 /* TunnelListView.swift */,
 				AB000009 /* TunnelRowView.swift */,
+				AB00000E /* LogViewerWindow.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -174,7 +183,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AA000001 /* SSHTunnelManagerApp.swift in Sources */,
+				AA000001 /* main.swift in Sources */,
 				AA000002 /* AppDelegate.swift in Sources */,
 				AA000003 /* TunnelDefinition.swift in Sources */,
 				AA000004 /* BastionConfig.swift in Sources */,
@@ -184,6 +193,9 @@
 				AA000008 /* TunnelListView.swift in Sources */,
 				AA000009 /* TunnelRowView.swift in Sources */,
 				AA00000A /* PortChecker.swift in Sources */,
+				AA00000C /* LoginItemManager.swift in Sources */,
+				AA00000D /* TunnelLogger.swift in Sources */,
+				AA00000E /* LogViewerWindow.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

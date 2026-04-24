@@ -13,6 +13,7 @@ final class TunnelManager: ObservableObject {
     private var processStartTimes: [UUID: Date] = [:]
     private var statusTimer: Timer?
     private let persistence = PersistenceManager.shared
+    let logger = TunnelLogger()
 
     private static let autosshSearchPaths = [
         "/opt/homebrew/bin/autossh",
@@ -92,12 +93,24 @@ final class TunnelManager: ObservableObject {
             "-o", "ServerAliveCountMax=3",
             "-o", "ExitOnForwardFailure=yes",
             "-o", "StrictHostKeyChecking=accept-new",
+            // Bound the per-attempt TCP wait so a dead bastion can't tie up
+            // the process for 75+ seconds per try.
+            "-o", "ConnectTimeout=10",
+            // Only one ssh-level connect attempt per autossh spawn; autossh
+            // handles restarts with its own (gated) backoff.
+            "-o", "ConnectionAttempts=1",
             "-L", "\(tunnel.localPort):\(tunnel.remoteHost):\(tunnel.remotePort)",
             "-p", "\(bastionConfig.bastionPort)",
             "\(bastionConfig.bastionUser)@\(bastionConfig.bastionHost)"
         ]
         var env = ProcessInfo.processInfo.environment
         env["AUTOSSH_POLL"] = "30"
+        // ssh must stay up this long for autossh to reset the backoff; if ssh
+        // keeps dying faster than this, autossh backs off exponentially.
+        env["AUTOSSH_GATETIME"] = "30"
+        // Hard cap on total restart attempts; prevents runaway retry storms
+        // when the bastion is unreachable. Users restart the tunnel manually.
+        env["AUTOSSH_MAXSTART"] = "5"
         // Ensure common paths are available for autossh/ssh
         let basePath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         if let existing = env["PATH"], !existing.isEmpty {
@@ -107,32 +120,50 @@ final class TunnelManager: ObservableObject {
         }
         process.environment = env
 
-        // Suppress stdout/stderr
+        // Capture stderr into the tunnel log; stdout is discarded (autossh -N produces none).
+        let stderrPipe = Pipe()
         process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+        process.standardError = stderrPipe
+        let tunnelIDForStderr = tunnel.id
+        logger.attach(pipe: stderrPipe, tunnelID: tunnelIDForStderr) { [weak self] line in
+            guard let self = self, Self.isInterestingErrorLine(line) else { return }
+            self.errorMessages[tunnelIDForStderr] = Self.shortenErrorLine(line)
+        }
 
+        let tunnelID = tunnel.id
         process.terminationHandler = { [weak self] proc in
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.processes.removeValue(forKey: tunnel.id)
-                self.processStartTimes.removeValue(forKey: tunnel.id)
-                if self.statuses[tunnel.id] != .stopped {
-                    if proc.terminationStatus != 0 {
-                        self.statuses[tunnel.id] = .error
-                        self.errorMessages[tunnel.id] = "autossh exited with code \(proc.terminationStatus)"
+                self.processes.removeValue(forKey: tunnelID)
+                self.processStartTimes.removeValue(forKey: tunnelID)
+                let code = proc.terminationStatus
+                if self.statuses[tunnelID] != .stopped {
+                    if code != 0 {
+                        self.statuses[tunnelID] = .error
+                        let existing = self.errorMessages[tunnelID]
+                        if existing == nil || existing?.isEmpty == true {
+                            self.errorMessages[tunnelID] = "autossh exited with code \(code)"
+                        }
+                        self.logger.log(tunnelID, kind: .error, message: "autossh exited with code \(code)")
                     } else {
-                        self.statuses[tunnel.id] = .stopped
+                        self.statuses[tunnelID] = .stopped
+                        self.logger.log(tunnelID, kind: .event, message: "autossh exited cleanly")
                     }
+                } else {
+                    self.logger.log(tunnelID, kind: .event, message: "autossh terminated (code \(code))")
                 }
             }
         }
 
         do {
+            let commandLine = ([autosshPath] + (process.arguments ?? [])).joined(separator: " ")
+            logger.log(tunnel.id, kind: .event, message: "Starting: \(commandLine)")
             try process.run()
             processes[tunnel.id] = process
             processStartTimes[tunnel.id] = Date()
             statuses[tunnel.id] = .connecting
             errorMessages.removeValue(forKey: tunnel.id)
+            logger.log(tunnel.id, kind: .event, message: "Process launched (pid \(process.processIdentifier))")
             // Poll shortly after start to detect connection faster than the 15s interval
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
                 self?.pollStatuses()
@@ -143,6 +174,7 @@ final class TunnelManager: ObservableObject {
         } catch {
             statuses[tunnel.id] = .error
             errorMessages[tunnel.id] = "Failed to launch autossh: \(error.localizedDescription)"
+            logger.log(tunnel.id, kind: .error, message: "Failed to launch autossh: \(error.localizedDescription)")
         }
     }
 
@@ -153,6 +185,7 @@ final class TunnelManager: ObservableObject {
         guard let process = processes[tunnel.id] else { return }
 
         if process.isRunning {
+            logger.log(tunnel.id, kind: .event, message: "Stopping tunnel (pid \(process.processIdentifier))")
             process.terminate()
         }
         processes.removeValue(forKey: tunnel.id)
@@ -298,5 +331,29 @@ final class TunnelManager: ObservableObject {
 
     func isRunning(_ tunnel: TunnelDefinition) -> Bool {
         processes[tunnel.id]?.isRunning ?? false
+    }
+
+    // MARK: - Stderr Parsing
+
+    static let errorKeywords: [String] = [
+        "permission denied", "connection refused", "connection timed out",
+        "no route to host", "host key verification failed", "could not resolve",
+        "operation timed out", "network is unreachable", "name or service not known",
+        "remote port forwarding failed", "bind", "address already in use",
+        "cannot fork", "fatal:", "error:", "open failed"
+    ]
+
+    static func isInterestingErrorLine(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        return errorKeywords.contains(where: { lower.contains($0) })
+    }
+
+    static func shortenErrorLine(_ line: String) -> String {
+        // Strip leading "ssh: " noise for tooltip display.
+        var s = line
+        if let range = s.range(of: "ssh: ") { s = String(s[range.upperBound...]) }
+        s = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.count > 200 { s = String(s.prefix(200)) + "…" }
+        return s
     }
 }

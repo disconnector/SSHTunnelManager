@@ -11,6 +11,11 @@ let package = Package(
             name: "SSHTunnelManager",
             path: "SSHTunnelManager",
             exclude: ["Info.plist"]
+        ),
+        .testTarget(
+            name: "SSHTunnelManagerTests",
+            dependencies: ["SSHTunnelManager"],
+            path: "Tests/SSHTunnelManagerTests"
         )
     ]
 )

@@ -5,7 +5,9 @@ import Combine
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var tunnelManager: TunnelManager!
+    private let loginItemManager = LoginItemManager()
     private var preferencesWindow: NSWindow?
+    private var logViewerWindow: NSWindow?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -52,29 +54,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusIcon() {
         guard let button = statusItem.button else { return }
 
-        let symbolName: String
+        let symbolName = "shield.checkered"
         let color: NSColor
-
         switch tunnelManager.aggregateStatus {
-        case .connected:
-            symbolName = "shield.checkered"
-            color = .systemGreen
-        case .error:
-            symbolName = "shield.checkered"
-            color = .systemRed
-        case .connecting:
-            symbolName = "shield.checkered"
-            color = .systemYellow
-        case .stopped:
-            symbolName = "shield.checkered"
-            color = .secondaryLabelColor
+        case .connected:  color = .systemGreen
+        case .error:      color = .systemRed
+        case .connecting: color = .systemYellow
+        case .stopped:    color = .secondaryLabelColor
         }
 
-        if let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "SSH Tunnels") {
-            let config = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular)
-            let configured = image.withSymbolConfiguration(config) ?? image
-            let tinted = configured.tinted(with: color)
-            button.image = tinted
+        if let base = NSImage(systemSymbolName: symbolName, accessibilityDescription: "SSH Tunnels") {
+            // Palette config both sizes the glyph and applies a color;
+            // must NOT be a template image, otherwise the system overrides the color.
+            let size = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+            let palette = NSImage.SymbolConfiguration(paletteColors: [color])
+            let configured = base
+                .withSymbolConfiguration(size)?
+                .withSymbolConfiguration(palette)
+                ?? base
+            configured.isTemplate = false
+            button.image = configured
+            button.contentTintColor = nil
+            button.title = ""
+        } else {
+            button.image = nil
+            button.title = "SSH"
         }
     }
 
@@ -134,6 +138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(.separator())
         }
 
+        let logs = NSMenuItem(title: "View Logs...", action: #selector(openLogViewer), keyEquivalent: "l")
+        logs.target = self
+        menu.addItem(logs)
+
         let prefs = NSMenuItem(title: "Preferences...", action: #selector(openPreferences), keyEquivalent: ",")
         prefs.target = self
         menu.addItem(prefs)
@@ -179,7 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let prefsView = PreferencesWindow(tunnelManager: tunnelManager)
+        let prefsView = PreferencesWindow(tunnelManager: tunnelManager, loginItemManager: loginItemManager)
         let hostingController = NSHostingController(rootView: prefsView)
 
         let window = NSWindow(contentViewController: hostingController)
@@ -194,22 +202,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         preferencesWindow = window
     }
 
+    @objc private func openLogViewer() {
+        if let window = logViewerWindow, window.isVisible {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let view = LogViewerWindow(tunnelManager: tunnelManager, logger: tunnelManager.logger)
+        let hostingController = NSHostingController(rootView: view)
+
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = "SSH Tunnel Manager — Logs"
+        window.setContentSize(NSSize(width: 720, height: 500))
+        window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+        window.minSize = NSSize(width: 600, height: 400)
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        logViewerWindow = window
+    }
+
     @objc private func quitApp() {
         NSApp.terminate(nil)
-    }
-}
-
-// MARK: - NSImage tinting helper
-
-extension NSImage {
-    func tinted(with color: NSColor) -> NSImage {
-        let image = self.copy() as! NSImage
-        image.lockFocus()
-        color.set()
-        let rect = NSRect(origin: .zero, size: image.size)
-        rect.fill(using: .sourceAtop)
-        image.unlockFocus()
-        image.isTemplate = false
-        return image
     }
 }
